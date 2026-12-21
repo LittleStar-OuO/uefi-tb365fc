@@ -1,47 +1,34 @@
 # TB365FC firmware porting record
 
-This file tracks what is still invented in the firmware tree. The device
-repository (`UniXNU-tb365fc/porting.toml`) carries the stage-by-stage record;
-this file only lists the firmware-side values that must change together.
+The active board checkout is `UniXNU-tb365fc-work`; its `porting.toml` carries the cross-layer record. These notes separate historical observations from unverified firmware assumptions. See [current scope and safety](README.md) before interpreting old measurements.
 
 ## Source of every value
 
-The stock ZUXOS 1.1.10.122 SP Flash Tool package was unpacked with the tools
-in `UniXNU-tb365fc/tools`; nothing has been read from the tablet itself yet.
+The ZUXOS 1.1.10.122 package, LK logs and on-device measurements are distinct sources. Use the board inventory tools on copies of the stock inputs and identify the firmware revision with every capture.
 
 | Data | Origin | Status |
 | --- | --- | --- |
 | CPU MPIDRs, GIC frames, timer, UART | stock `vendor_boot` base DTB | recorded in `mt6835.dtsi` |
 | DRAM base and size | `MemTotal` 7,991,068 kB and `/proc/iomem` ending at 0x23fffffff | measured; the stock DTB carries a 1 GiB LK stub |
 | Android header geometry | stock `vendor_boot` header | measured (tags/DTB 0x47C80000, ramdisk 0x66F00000, cmdline `bootopt=64S3,32N2,64N2`, pages 4096) |
-| FD base/size | Plan A convention (merlinx/camellia) | unverified on this LK |
-| Panel | stock `dtbo` overlay | BOE HX83122B or Tianma NT36532, video mode, 16:10; resolution unverified |
+| FD base/size | Development FD and LK menu observation | 4 MiB at 0x40000000; recheck each build |
+| Panel | stock `dtbo` alternatives and LK log | BOE HX83122B, 1600 × 2560 on the development unit |
 | PMIC | stock `dtbo` overlay | MT6377 confirmed; driver is still the MT6358-era placeholder |
-| Storage | stock base DTB and scatter | UFS host enabled, both MSDC hosts disabled; scatter has EMMC and UFS layouts; type unverified; publication still disabled |
+| Storage | stock base DTB and scatter | UFS host enabled, both MSDC hosts disabled; scatter has EMMC and UFS layouts; board DSC selects non-eMMC; native XNU storage is separate |
 | Device tree | stock DTBs plus hand-written skeleton | CPU/GIC/timer/touch/panel/PMIC recorded |
 
-## Values that must be replaced
+## Values to verify before changing hardware inputs
 
 1. `Resources/Configs/tb365fc.toml`
    - `[uefi_fd] base` must equal `[boot_image] base + kernel_offset`.
    - `size` must equal the FDF FV size (`FD_SIZE` / `FD_BLOCKS`).
-   - `pagesize`, `cmdline`, `dtb_offset`, `ramdisk_offset` and `tags_offset` are
-     measured from the stock `vendor_boot` header; `header_version` is
-     deliberately 2 because the stock v4 header carries no load addresses.
-     Re-check all of them if the firmware package changes.
+   - Distinguish historical wrapper settings from the stock v4 boot header. Verify the current LK log rather than assuming the header provides physical load addresses.
 2. `Platforms/Lenovo/tb365fcPkg/tb365fc.dsc`
-   - `PcdSystemMemoryBase/Size` now match the measured 8 GiB; the stack
-     base/size, SMBIOS strings, framebuffer mode and `PcdStorageIsEMMC` still
-     need measurement.
+   - Check stack, memory size, framebuffer mode and SMBIOS strings. `PcdStorageIsEMMC` is FALSE; that setting does not implement a UEFI UFS driver.
 3. `Platforms/Lenovo/tb365fcPkg/Library/MemoryMapLib/MemoryMapLib.c`
-   - Stack, FD and DXE heap carve-outs plus every MMIO window. GIC, MSDC-0 and
-     MSDC Top-0 now match the stock DTB; the other windows are still the MT6833
-     reference set and the TB365FC may move or resize any of them.
+   - Review the stack, FD, payload window and MMIO ranges against the target firmware.
 4. `Platforms/Lenovo/tb365fcPkg/Drivers/Tb365fcBootMemoryDxe/Tb365fcBootMemoryDxe.c`
-   - `mAvailableMemory` is one contiguous range after the firmware windows and
-     ends 0x80000 below the measured iomem end. The reserved-memory carveouts
-     inside it are still not described. DarwinBoot receives this list, so an
-     error here is fatal for the payload.
+   - Compare live device-tree carveouts and published memory ranges before DarwinBoot handoff. Preserve all reserved ranges.
 5. `Silicon/MediaTek/MT6835Pkg/Library/*`
    - Clock tree, GPIO numbering, PMIC wrapper and MSDC tables are still the
      MT6833 tables renamed to MT6835. Validate each one against the stock DTB
@@ -54,7 +41,7 @@ in `UniXNU-tb365fc/tools`; nothing has been read from the tablet itself yet.
 ## Extraction checklist
 
 Run these on the tablet or with the official firmware package, then fill in
-the tables above (see `UniXNU-tb365fc/tools/README.md`):
+the tables above (see `UniXNU-tb365fc-work/tools/README.md`):
 
 1. `adb shell getprop ro.board.platform`, `ro.product.device`,
    `ro.boot.hardware` and `ro.boot.hardware.sku`.
@@ -70,16 +57,11 @@ the tables above (see `UniXNU-tb365fc/tools/README.md`):
    partition that holds the boot image.
 5. Capture an LK/fastboot boot log to confirm the load addresses the
    bootloader uses and whether it enforces verified boot.
-6. Identify the PMIC, storage controller (UFS vs MSDC) and panel from the
-   stock DTB and kernel logs. Done: MT6377, BOE HX83122B or Tianma NT36532
-   (video mode, resolution unverified). The stock DTB enables ufshci@112b0000
-   and disables both MSDC hosts, so the storage controller is still open.
+6. Distinguish panel alternatives in the stock tree from the BOE panel observed on this unit. Cross-check UFS and PMIC identities against the corresponding board records.
 
-## Plan A / Plan B
+## Boot paths
 
-Plan A is the merlinx route: LK loads the uncompressed UEFI FD at the
-boot-image kernel address and jumps to it. `BootShim/` is only needed for
-the Android boot image wrapper, not for a raw `fastboot boot` of the FD.
+The development path uses LK and a gzip-compressed firmware FD. The local `BootRamdiskDxe` checks the FDT initrd and has a fallback for an embedded payload. Verify `tb365fc.dsc` and `Include/{APRIORI,DXE}.inc` together. The [shared integration requirements](https://unixnu.com/porting/uefi-firmware#required-integration) should be evaluated separately, not inferred from a successful menu boot.
 
 Plan B is the camellia hot-jump: boot the stock/vendor Linux first, load
 `module/uefi_jump` and `module/drm_linear` from an initramfs (`BootImage/`),
@@ -146,5 +128,4 @@ override check.
   toolchain in `REPRODUCIBILITY` form.
 - Remove any `REQUIRED` placeholder that was actually measured, and record
   the measurement command in `porting.toml`.
-- Keep `example = true` in `UniXNU-tb365fc/board.toml` until a firmware
-  build has been validated on hardware.
+- The working board is not an example. Its `example = false` flag is not hardware qualification. Require reproducible firmware builds and reliable B-slot recovery before publication.

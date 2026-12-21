@@ -18,10 +18,12 @@ Earlier hardware runs reached the UniXNU menu, Advanced Logger and a 1600 × 256
 Use the [UniXNU build guide](https://unixnu.com/building) in a clean environment with Python, the configured EDK II toolchain and the device's firmware submodules. From the **UniXNU framework** checkout, after resolving the board configuration and preparing the tree:
 
 ```sh
-D=../UniXNU-tb365fc-work
+D=../UniXNU-tb365fc
 python3 scripts/porting-record.py check --device "$D"
 ./unixnu build firmware --uefi ../uefi-tb365fc -D "$D"
 ```
+
+Place the [measured DTB](Resources/DTBs/README.md) in the ignored input path before building. The device recipe temporarily applies `Resources/MuPatches/TB365FC.patch` to the framework-selected edk2 source. Do not also apply the five standalone patches.
 
 The board's `[firmware]` section supplies the framework packages, including `UniXNUPkg` and `DarwinBootPkg`. The expected DEBUG output is `Build/tb365fcPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd`. Check the FD size, reservation map and payload location independently. A successful build is not proof of a hardware boot.
 

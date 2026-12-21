@@ -10,3 +10,6 @@
 *.fd binary
 *.dtb binary
 *.bin binary
+
+# Keep CRLF context from the pinned Mu sources intact.
+Resources/MuPatches/TB365FC.patch -text whitespace=cr-at-eol,-blank-at-eol

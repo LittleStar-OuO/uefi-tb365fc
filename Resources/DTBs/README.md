@@ -1,16 +1,5 @@
-# Device tree blobs
+# TB365FC firmware DTB
 
-`tb365fc.dts` and `mt6835.dtsi` are the firmware-side copies of the sources
-in `UniXNU-tb365fc/dts/` and must stay identical to them. The shared CPU, GIC,
-timer and UART values are measured from the stock `vendor_boot` DTB; the board
-memory map and peripheral wiring are still skeletons (see `PORTING.md`).
+The qualified local firmware build consumes `Resources/DTBs/tb365fc.dtb` (MT6835, SHA-256 `f74df2f988a0945c08e5e7bc04bdd75ae0f268db459a588ffa8c7d41e69e9b7b`). Supply the matching board input locally and check its digest before building. The binary is ignored. Its original extraction steps still need independent confirmation.
 
-No compiled `.dtb` is committed. Generate it on a host with `dtc`:
-
-```bash
-dtc -I dts -O dtb -o tb365fc.dtb tb365fc.dts
-```
-
-`Resources/Configs/tb365fc.toml` points at this file. The UniXNU boot image
-step takes the DTB from `--dtb` (or `UNIXNU_DTB`) instead, so the same
-compiled blob can live in `out/<device>/tree/build/`.
+The small `tb365fc.dts` and `mt6835.dtsi` describe an earlier skeleton. They do **not** reproduce the measured input. Do not overwrite it with their output or substitute the iPadOS ADT. See [firmware scope](../../README.md).

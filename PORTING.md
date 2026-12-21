@@ -1,6 +1,6 @@
 # TB365FC firmware porting record
 
-The active board checkout is `UniXNU-tb365fc-work`; its `porting.toml` carries the cross-layer record. These notes separate historical observations from unverified firmware assumptions. See [current scope and safety](README.md) before interpreting old measurements.
+The active board checkout is `UniXNU-tb365fc`; its `porting.toml` carries the cross-layer record. These notes separate historical observations from unverified firmware assumptions. See [current scope and safety](README.md) before interpreting old measurements.
 
 ## Source of every value
 
@@ -41,7 +41,7 @@ The ZUXOS 1.1.10.122 package, LK logs and on-device measurements are distinct so
 ## Extraction checklist
 
 Run these on the tablet or with the official firmware package, then fill in
-the tables above (see `UniXNU-tb365fc-work/tools/README.md`):
+the tables above (see `UniXNU-tb365fc/tools/README.md`):
 
 1. `adb shell getprop ro.board.platform`, `ro.product.device`,
    `ro.boot.hardware` and `ro.boot.hardware.sku`.
@@ -73,6 +73,8 @@ DXE ordering) belongs to this route and is not applied by the UniXNU
 firmware step.
 
 ## Mu patch application
+
+The integrated device build uses the single `Resources/MuPatches/TB365FC.patch` against edk2 `cfb93724a06ff86ff5ba971413368a7809ee42a5`. It captures the five applied changes in a replayable form. The standalone path below is an alternative, not an additional step.
 
 `build_uefi.py` applies the five Plan A patches (`AsmMacroLib`, `Auth-Service`,
 `Boot-Manager`, `Timer`, `Usb-Bus`) with `git apply --ignore-whitespace`: the
